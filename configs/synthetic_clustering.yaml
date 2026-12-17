@@ -1,0 +1,69 @@
+# Section 4.1 / Figure 3 -- recovery of hidden subclusters after completion.
+#
+# |G| = 10 observed groups, |S| = 5 hidden subclusters, n = 1000 rows.  Entries
+# are hidden uniformly at random and K-means on the completed matrix is scored
+# against the hidden subcluster labels (ARI, NMI); "Oracle" clusters the fully
+# observed matrix.
+name: synthetic_clustering
+
+task:
+  name: synthetic_clustering
+  params:
+    mask_frac: 0.7      # fraction of entries hidden
+    n_init: 20          # K-means restarts
+
+dataset:
+  name: synthetic_clustering
+  params:
+    n_groups: 10
+    n_subclusters: 5
+    rows_per_cluster: 20
+    n_cols: 100
+    rank_group: 5
+    rank_subcluster: 1
+    noise_std: 0.1
+
+sweep:
+  name: beta
+  label: "$\\beta$"
+  values: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+
+seeds: [0, 1, 2]
+
+metrics:
+  ari: ARI
+  nmi: NMI
+
+# `params` are selected once, by ARI and NMI on one independent calibration matrix
+# at beta = 0.5, and then used for every beta and seed (python -m game.tune).
+tuning: {criterion: task, level: 0.5, seed: 90, metrics: [ari, nmi], maximize: true}
+
+models:
+  GAME:
+    name: game
+    params: {reg: 0.3, step_size: 0.1, max_iter: 200, weights: block_sum, momentum: relaxed}
+    grid: {reg: [0.001, 0.01, 0.03, 0.1, 0.3, 1.0, 10.0]}
+  FNNM:
+    name: fnnm
+    params: {reg_nuc: 1.0, reg_l1: 1.0, step_M: 0.1, step_N: 0.1, max_iter: 1000, tol: 1.0e-4, n_pcs: 5}
+    grid: {reg_nuc: [0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0], reg_l1: [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 10.0]}
+  SVT:
+    name: svt
+    params: {reg: 1.0, max_iter: 100, tol: 1.0e-4}
+    grid: {reg: [0.001, 0.01, 0.1, 1.0, 10.0]}
+  MAXIDE:
+    name: maxide
+    params: {reg: 10.0, max_iter: 100, tol: 1.0e-5, n_pcs: 5, lipschitz: spectral}
+    grid: {reg: [0.001, 0.01, 0.1, 1.0, 10.0]}
+  DirtyIMC:
+    name: dirty_imc
+    params: {reg_M: 10.0, reg_N: 0.5, max_iter: 50, n_pcs: 5}
+    grid: {reg_M: [0.1, 1.0, 10.0], reg_N: [0.1, 0.5, 1.0, 5.0]}
+  OCMC:
+    name: ocmc
+    params: {lam: 10.0, beta: 1.0, beta_max: 1.0e+4, rho: 1.05, tau: 1.0, max_iter: 100, tol: 1.0e-4, n_pcs: 5}
+    grid: {lam: [0.001, 0.01, 0.1, 0.5, 1.0, 10.0]}
+  ALS:
+    name: als
+    params: {rank: 10, ridge: 10.0, max_iter: 50, tol: 1.0e-4}
+    grid: {rank: [5, 10, 20], ridge: [0.001, 0.01, 0.1, 1.0, 10.0]}

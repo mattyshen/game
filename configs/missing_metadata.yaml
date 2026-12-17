@@ -1,0 +1,61 @@
+# Appendix D.1 / Figure 8 -- the experiment of Figure 3 without group metadata.
+#
+# The 10 observed groups are withheld.  Their labels are estimated by K-means
+# (K = 10) on the column-mean completion of the masked matrix and handed to GAME
+# and to the side-information baselines; completion then runs on the masked
+# matrix itself.  `metadata_ari` in results.csv is the agreement between the
+# estimated and the withheld groups.
+name: missing_metadata
+
+task:
+  name: synthetic_clustering
+  params:
+    mask_frac: 0.7      # fraction of entries hidden
+    n_init: 10          # K-means restarts
+    estimate_metadata: true
+    seed_offset: 41000  # matrices disjoint from those of Figure 3
+
+dataset:
+  name: synthetic_clustering
+  params:
+    n_groups: 10
+    n_subclusters: 5
+    rows_per_cluster: 20
+    n_cols: 100
+    rank_group: 5
+    rank_subcluster: 1
+    noise_std: 0.1
+
+sweep:
+  name: beta
+  label: "$\\beta$"
+  values: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+
+seeds: [0, 1, 2]
+
+metrics:
+  ari: ARI
+
+# Regularisation is carried over from synthetic_clustering.yaml (MAXIDE: 1.0).
+models:
+  GAME:
+    name: game
+    params: {reg: 0.3, step_size: 0.1, max_iter: 100, weights: uniform_rate, momentum: relaxed}
+  FNNM:
+    name: fnnm
+    params: {reg_nuc: 1.0, reg_l1: 1.0, step_M: 0.1, step_N: 0.1, max_iter: 300, tol: 1.0e-4, n_pcs: 5}
+  SVT:
+    name: svt
+    params: {reg: 1.0, max_iter: 100, tol: 1.0e-4}
+  MAXIDE:
+    name: maxide
+    params: {reg: 1.0, max_iter: 100, tol: 1.0e-5, n_pcs: 5, lipschitz: spectral}
+  DirtyIMC:
+    name: dirty_imc
+    params: {reg_M: 10.0, reg_N: 0.5, max_iter: 50, n_pcs: 5}
+  OCMC:
+    name: ocmc
+    params: {lam: 10.0, beta: 1.0, beta_max: 1.0e+4, rho: 1.05, tau: 1.0, max_iter: 100, tol: 1.0e-4, n_pcs: 5}
+  ALS:
+    name: als
+    params: {rank: 10, ridge: 10.0, max_iter: 50, tol: 1.0e-4}

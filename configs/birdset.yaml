@@ -1,0 +1,76 @@
+# Section 4.3 / Figure 4 -- BirdSet HSN, downstream species classification.
+#
+# Rows are focal training recordings, columns 40 MFCC features; meta-categories
+# are species and recording location.  MFCC entries of the selected species are
+# hidden with probability `mask_prob`; the completed features train a random
+# forest that is evaluated on the multi-label soundscape test set (AUROC, cmAP,
+# top-1 accuracy).
+#
+# Needs the optional dependencies:  pip install -e ".[birdset]"
+# (TabImpute additionally needs:    pip install tabimpute)
+name: birdset
+
+task:
+  name: birdset
+  params:
+    masked_species: 0.5     # fraction of species (drawn per seed) or a list of eBird codes
+    p_other: 0.0            # masking probability for the other species
+    n_estimators: 100       # random-forest classifier
+
+dataset:
+  name: birdset_hsn
+  params:
+    data_dir: data/birdset
+    n_mfcc: 40
+    min_recordings_per_species: 50
+    qualities: [A, B]
+    location_resolution: 1.0
+    standardize: true
+
+sweep:
+  name: mask_prob
+  label: "Masking Probability"
+  values: [0.1, 0.2, 0.3, 0.4, 0.5]
+
+seeds: [0, 1, 2]
+
+metrics:
+  auroc: AUROC
+  cmap: Mean Class Precision
+  top1_acc: Prediction Accuracy
+
+models:
+  GAME:
+    name: game
+    params: {reg: 0.1, step_size: 0.5, max_iter: 200, weights: block_size}
+    grid: {reg: [0.01, 0.03, 0.1, 0.3, 1.0]}
+  TabImpute:
+    name: tabimpute
+    params: {device: cpu}
+  MissForest:
+    name: missforest
+    params: {n_estimators: 100, max_iter: 10}
+  SVT:
+    name: svt
+    params: {reg: 1.0, max_iter: 300, tol: 1.0e-6}
+    grid: {reg: [0.1, 0.3, 1.0, 3.0, 10.0]}
+  ALS:
+    name: als
+    params: {rank: 10, ridge: 0.1, max_iter: 200, tol: 1.0e-6}
+    grid: {rank: [5, 10, 20], ridge: [0.01, 0.1, 1.0]}
+  MAXIDE:
+    name: maxide
+    params: {reg: 0.1, max_iter: 300, tol: 1.0e-6, n_pcs: 0}
+    grid: {reg: [0.01, 0.1, 1.0, 10.0]}
+  DirtyIMC:
+    name: dirty_imc
+    params: {reg_M: 1.0, reg_N: 1.0, max_iter: 50, n_pcs: 0}
+    grid: {reg_M: [0.1, 1.0, 10.0], reg_N: [0.1, 1.0, 10.0]}
+  OCMC:
+    name: ocmc
+    params: {lam: 1.0, max_iter: 300, tol: 1.0e-5, n_pcs: 0}
+    grid: {lam: [0.1, 0.5, 1.0, 5.0]}
+  FNNM:
+    name: fnnm
+    params: {reg_nuc: 1.0, reg_l1: 0.1, step_M: 1.0, step_N: 1.0, max_iter: 500, tol: 1.0e-5, n_pcs: 0}
+    grid: {reg_nuc: [0.1, 1.0, 10.0], reg_l1: [0.01, 0.1, 1.0]}

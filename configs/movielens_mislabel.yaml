@@ -1,0 +1,57 @@
+# Section 4.2 / Figure 2(c) -- MovieLens-100k, mislabelled meta-categories.
+#
+# 50% of the ratings are held out uniformly at random.  In the training
+# metadata, for every user either gender or age is selected with equal
+# probability and its label is flipped with probability `swap_prob`.
+name: movielens_mislabel
+
+task:
+  name: movielens
+  params:
+    regime: mislabel
+    mislabel_mask_frac: 0.5
+
+dataset:
+  name: movielens100k
+  params:
+    data_dir: data
+    meta_categories: [gender, age]
+    age_cuts: [35]        # age groups: under 35 / 35 and older
+
+sweep:
+  name: swap_prob
+  label: "Mislabeling Probability"
+  values: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+
+seeds: [0, 1, 2]
+
+metrics:
+  rmse: RMSE
+
+# `params` were selected with `python -m game.tune` over `grid` at 50% global
+# missingness (10% of the training ratings held out for validation).
+models:
+  GAME:
+    name: game
+    params: {reg: 0.2, step_size: 0.1, max_iter: 100, weights: block_size}
+    grid: {reg: [0.05, 0.1, 0.2, 0.3, 0.45]}
+  FNNM:
+    name: fnnm
+    params: {reg_nuc: 5.0, reg_l1: 0.1, step_M: 1.0, step_N: 1.0, max_iter: 200, tol: 1.0e-4, n_pcs: 0}
+    grid: {reg_nuc: [2.5, 5.0, 10.0, 20.0], reg_l1: [0.1, 10.0]}
+  SVT:
+    name: svt
+    params: {reg: 8.0, step_size: 1.0, max_iter: 100, tol: 1.0e-4}
+    grid: {reg: [3.0, 4.5, 6.0, 8.0, 10.0, 15.0]}
+  MAXIDE:
+    name: maxide
+    params: {reg: 10000.0, max_iter: 200, tol: 1.0e-5, n_pcs: 20}
+    grid: {reg: [100.0, 1000.0, 10000.0, 100000.0]}
+  DirtyIMC:
+    name: dirty_imc
+    params: {reg_M: 10.0, reg_N: 5.0, max_iter: 30, n_pcs: 0}
+    grid: {reg_M: [10.0, 100.0], reg_N: [2.5, 5.0, 10.0]}
+  OCMC:
+    name: ocmc
+    params: {lam: 10.0, beta: 1.0, beta_max: 1.0e+4, rho: 1.05, tau: 1.0, max_iter: 100, tol: 1.0e-4, n_pcs: 0}
+    grid: {lam: [1.0, 3.0, 10.0, 30.0]}

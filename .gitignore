@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# downloaded / derived data and experiment outputs are not versioned
+/data/
+/results/
+
+# paper PDF and code archives are kept locally only
+/*.pdf
+/*.zip

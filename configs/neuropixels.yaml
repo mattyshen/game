@@ -1,0 +1,70 @@
+# Section 4.4 / Figure 5 -- Neuropixels recordings, latent subspace recovery.
+#
+# Rows are neurons (single trial type) from three brain regions recorded in
+# three sessions, columns are 400 time bins; meta-categories are region and
+# session.  Entries of the striatum rows are hidden with probability
+# `mask_prob`; the metric is the Grassmann distance between the top-k right
+# singular subspaces of the striatum block in the completed and in the fully
+# observed matrix.
+#
+# At this scale every SVD-based method uses truncated SVDs (svd_rank / rank_cap)
+# and GAME runs on a GPU through the torch backend.
+name: neuropixels
+
+task:
+  name: neuropixels
+  params:
+    target_region: 248      # striatum
+    p_other: 0.2            # masking probability for the other regions
+    k: 5                    # subspace dimension
+
+dataset:
+  name: neuropixels
+  params:
+    path: data/neuropixels/combined_sessions_filtered_regions.csv
+    regions: [124, 248, 258]      # midbrain reticular nucleus, striatum, superior colliculus
+    sessions: [123, 146, 134]
+    trial_id: 0
+    region_col: region_id
+    session_col: session_id
+    trial_col: trial_id
+
+sweep:
+  name: mask_prob
+  label: "Masking Probability"
+  values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+
+seeds: [0, 1, 2]
+
+metrics:
+  grassmann: "Mean Grassmann Distance (Radians)"
+
+models:
+  GAME:
+    name: game
+    params: {reg: 0.01, step_size: 0.1, max_iter: 500, weights: block_size, svd_rank: 30, backend: torch}
+    grid: {reg: [0.001, 0.01, 0.1, 1.0, 10.0]}
+  FNNM:
+    name: fnnm
+    params: {reg_nuc: 10.0, reg_l1: 0.1, step_M: 1.0, step_N: 1.0, max_iter: 200, tol: 1.0e-4, rank_cap: 30, n_pcs: 4}
+    grid: {reg_nuc: [1.0, 10.0, 100.0], reg_l1: [0.01, 0.1, 1.0]}
+  SVT:
+    name: svt
+    params: {reg: 10.0, max_iter: 100, tol: 1.0e-6, rank_cap: 30}
+    grid: {reg: [1.0, 10.0, 100.0]}
+  MAXIDE:
+    name: maxide
+    params: {reg: 10.0, max_iter: 100, tol: 1.0e-8, n_pcs: 4}
+    grid: {reg: [0.1, 1.0, 10.0, 100.0]}
+  DirtyIMC:
+    name: dirty_imc
+    params: {reg_M: 1.0, reg_N: 0.5, max_iter: 500, rank_cap: 2, n_pcs: 4}
+    grid: {reg_M: [0.1, 1.0, 10.0], reg_N: [0.1, 0.5, 5.0]}
+  OCMC:
+    name: ocmc
+    params: {lam: 1.0, max_iter: 100, tol: 1.0e-5, rank_cap: 30, n_pcs: 4}
+    grid: {lam: [0.1, 1.0, 10.0]}
+  ALS:
+    name: als
+    params: {rank: 30, ridge: 0.01, max_iter: 50, tol: 1.0e-8}
+    grid: {rank: [5, 10, 30], ridge: [0.01, 0.1, 1.0]}
